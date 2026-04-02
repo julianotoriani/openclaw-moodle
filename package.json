@@ -1,0 +1,19 @@
+{
+  "name": "@openclaw/moodle-plugin",
+  "version": "2026.4.1-beta.1",
+  "private": true,
+  "description": "OpenClaw Moodle browser automation plugin",
+  "type": "module",
+  "dependencies": {
+    "@sinclair/typebox": "0.34.49",
+    "playwright-core": "^1.58.2"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0"
+  }
+}

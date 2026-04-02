@@ -1,0 +1,30 @@
+{
+  "id": "moodle",
+  "providerAuthEnvVars": {
+    "moodle": ["MOODLE_USERNAME", "MOODLE_PASSWORD"]
+  },
+  "contracts": {
+    "tools": [
+      "moodle_courses",
+      "moodle_grades",
+      "moodle_course_content",
+      "moodle_notifications",
+      "moodle_calendar"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "moodleUrl": {
+        "type": "string"
+      },
+      "username": {
+        "type": "string"
+      },
+      "password": {
+        "type": ["string", "object"]
+      }
+    }
+  }
+}
