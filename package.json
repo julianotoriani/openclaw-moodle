@@ -1,19 +1,30 @@
 {
-  "name": "@openclaw/moodle-plugin",
-  "version": "2026.4.1-beta.1",
-  "private": true,
-  "description": "OpenClaw Moodle browser automation plugin",
+  "name": "openclaw-moodle-plugin",
+  "version": "1.0.0",
+  "description": "OpenClaw plugin for Moodle LMS — grades, courses, calendar, content, and notifications via browser automation",
   "type": "module",
+  "license": "MIT",
   "dependencies": {
     "@sinclair/typebox": "0.34.49",
     "playwright-core": "^1.58.2"
   },
-  "openclaw": {
-    "extensions": [
-      "./index.ts"
-    ]
+  "peerDependencies": {
+    "openclaw": ">=2026.4.1"
   },
   "devDependencies": {
     "@types/node": "^25.5.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.4.1",
+      "minGatewayVersion": "2026.4.1"
+    },
+    "build": {
+      "openclawVersion": "2026.4.1",
+      "pluginSdkVersion": "2026.4.1"
+    }
   }
 }
