@@ -1,7 +1,8 @@
 import { Type } from "@sinclair/typebox";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-runtime";
 import { jsonResult, readNumberParam } from "openclaw/plugin-sdk/provider-web-search";
-import { resolveMoodlePassword, resolveMoodleUrl, resolveMoodleUsername } from "./config.js";
+import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
+import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
 const MoodleGradesSchema = Type.Object(
@@ -13,7 +14,9 @@ const MoodleGradesSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export function createMoodleGradesTool(api: OpenClawPluginApi, _ctx?: unknown) {
+export function createMoodleGradesTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+  const senderId = ctx?.requesterSenderId;
+
   return {
     name: "moodle_grades",
     label: "Moodle Grades",
@@ -22,24 +25,22 @@ export function createMoodleGradesTool(api: OpenClawPluginApi, _ctx?: unknown) {
     parameters: MoodleGradesSchema,
     execute: async (_toolCallId: string, rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
-      const baseUrl = resolveMoodleUrl(pluginConfig);
-      const username = resolveMoodleUsername(pluginConfig);
-      const password = resolveMoodlePassword(pluginConfig);
+      const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);
 
       if (!username || !password) {
-        return jsonResult({ error: "Missing credentials. Set MOODLE_USERNAME and MOODLE_PASSWORD." });
+        return jsonResult({ error: "No Moodle credentials configured for this user. Ask the bot owner to add your sender ID to the Moodle plugin config." });
       }
 
       const courseId = readNumberParam(rawParams, "courseId", { integer: true });
 
       try {
-        const page = await ensureLoggedIn(baseUrl, username, password);
+        const page = await ensureLoggedIn(baseUrl, username, password, sessionKey);
 
         if (courseId) {
           // Detailed grades for a specific course
           const gradeUrl = `${baseUrl}/grade/report/user/index.php?id=${courseId}`;
           await page.goto(gradeUrl, { timeout: 30_000, waitUntil: "load" });
-          if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+          if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
             await page.goto(gradeUrl, { timeout: 30_000, waitUntil: "load" });
           }
 
@@ -72,7 +73,7 @@ export function createMoodleGradesTool(api: OpenClawPluginApi, _ctx?: unknown) {
         // Overview: all courses
         const overviewUrl = `${baseUrl}/grade/report/overview/index.php`;
         await page.goto(overviewUrl, { timeout: 30_000, waitUntil: "load" });
-        if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+        if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
           await page.goto(overviewUrl, { timeout: 30_000, waitUntil: "load" });
         }
 

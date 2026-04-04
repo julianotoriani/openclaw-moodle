@@ -1,12 +1,15 @@
 import { Type } from "@sinclair/typebox";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-runtime";
 import { jsonResult } from "openclaw/plugin-sdk/provider-web-search";
-import { resolveMoodlePassword, resolveMoodleUrl, resolveMoodleUsername } from "./config.js";
+import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
+import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
 const MoodleCalendarSchema = Type.Object({}, { additionalProperties: false });
 
-export function createMoodleCalendarTool(api: OpenClawPluginApi) {
+export function createMoodleCalendarTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+  const senderId = ctx?.requesterSenderId;
+
   return {
     name: "moodle_calendar",
     label: "Moodle Calendar",
@@ -15,19 +18,17 @@ export function createMoodleCalendarTool(api: OpenClawPluginApi) {
     parameters: MoodleCalendarSchema,
     execute: async (_toolCallId: string, _rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
-      const baseUrl = resolveMoodleUrl(pluginConfig);
-      const username = resolveMoodleUsername(pluginConfig);
-      const password = resolveMoodlePassword(pluginConfig);
+      const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);
 
       if (!username || !password) {
-        return jsonResult({ error: "Missing credentials. Set MOODLE_USERNAME and MOODLE_PASSWORD." });
+        return jsonResult({ error: "No Moodle credentials configured for this user. Ask the bot owner to add your sender ID to the Moodle plugin config." });
       }
 
       try {
-        const page = await ensureLoggedIn(baseUrl, username, password);
+        const page = await ensureLoggedIn(baseUrl, username, password, sessionKey);
         const calUrl = `${baseUrl}/calendar/view.php?view=upcoming`;
         await page.goto(calUrl, { timeout: 30_000, waitUntil: "load" });
-        if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+        if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
           await page.goto(calUrl, { timeout: 30_000, waitUntil: "load" });
         }
 

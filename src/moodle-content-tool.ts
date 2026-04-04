@@ -1,7 +1,8 @@
 import { Type } from "@sinclair/typebox";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-runtime";
 import { jsonResult, readNumberParam } from "openclaw/plugin-sdk/provider-web-search";
-import { resolveMoodlePassword, resolveMoodleUrl, resolveMoodleUsername } from "./config.js";
+import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
+import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
 const MoodleCourseContentSchema = Type.Object(
@@ -11,7 +12,9 @@ const MoodleCourseContentSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export function createMoodleCourseContentTool(api: OpenClawPluginApi, _ctx?: unknown) {
+export function createMoodleCourseContentTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+  const senderId = ctx?.requesterSenderId;
+
   return {
     name: "moodle_course_content",
     label: "Moodle Course Content",
@@ -19,12 +22,10 @@ export function createMoodleCourseContentTool(api: OpenClawPluginApi, _ctx?: unk
     parameters: MoodleCourseContentSchema,
     execute: async (_toolCallId: string, rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
-      const baseUrl = resolveMoodleUrl(pluginConfig);
-      const username = resolveMoodleUsername(pluginConfig);
-      const password = resolveMoodlePassword(pluginConfig);
+      const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);
 
       if (!username || !password) {
-        return jsonResult({ error: "Missing credentials. Set MOODLE_USERNAME and MOODLE_PASSWORD." });
+        return jsonResult({ error: "No Moodle credentials configured for this user. Ask the bot owner to add your sender ID to the Moodle plugin config." });
       }
 
       const courseId = readNumberParam(rawParams, "courseId", { integer: true });
@@ -33,10 +34,10 @@ export function createMoodleCourseContentTool(api: OpenClawPluginApi, _ctx?: unk
       }
 
       try {
-        const page = await ensureLoggedIn(baseUrl, username, password);
+        const page = await ensureLoggedIn(baseUrl, username, password, sessionKey);
         const courseUrl = `${baseUrl}/course/view.php?id=${courseId}`;
         await page.goto(courseUrl, { timeout: 30_000, waitUntil: "load" });
-        if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+        if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
           await page.goto(courseUrl, { timeout: 30_000, waitUntil: "load" });
         }
 

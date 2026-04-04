@@ -2,10 +2,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 
+type UserSession = {
+  context: BrowserContext;
+  page: Page;
+  loggedIn: boolean;
+  lastUsed: number;
+};
+
 let browser: Browser | null = null;
-let context: BrowserContext | null = null;
-let page: Page | null = null;
-let loggedIn = false;
+const sessions = new Map<string, UserSession>();
+
+const SESSION_IDLE_MS = 30 * 60 * 1000; // 30 minutes
 
 // playwright-core doesn't auto-discover browsers like the full playwright package.
 // Look for a Chromium binary in the standard Playwright cache locations.
@@ -33,30 +40,51 @@ function findChromiumExecutable(): string | undefined {
   return undefined;
 }
 
-async function launchBrowser(): Promise<Page> {
-  if (browser && browser.isConnected()) {
-    await browser.close().catch(() => {});
-  }
+async function getBrowser(): Promise<Browser> {
+  if (browser && browser.isConnected()) return browser;
+
   const executablePath = findChromiumExecutable();
   browser = await chromium.launch({
     headless: true,
     executablePath,
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
   });
-  context = await browser.newContext();
-  page = await context.newPage();
-  loggedIn = false;
-  return page;
+  return browser;
 }
 
-export async function getPage(): Promise<Page> {
-  if (!browser || !browser.isConnected()) {
-    return launchBrowser();
+/** Close sessions that have been idle for longer than SESSION_IDLE_MS. */
+async function cleanupIdleSessions(): Promise<void> {
+  const now = Date.now();
+  for (const [key, session] of sessions) {
+    if (now - session.lastUsed > SESSION_IDLE_MS) {
+      await session.context.close().catch(() => {});
+      sessions.delete(key);
+    }
   }
-  if (!page || page.isClosed()) {
-    page = await context!.newPage();
+}
+
+async function getSession(sessionKey: string): Promise<UserSession> {
+  // Clean up stale sessions opportunistically
+  await cleanupIdleSessions();
+
+  const existing = sessions.get(sessionKey);
+  if (existing && !existing.page.isClosed()) {
+    existing.lastUsed = Date.now();
+    return existing;
   }
-  return page;
+
+  // If old session exists but page closed, clean up its context
+  if (existing) {
+    await existing.context.close().catch(() => {});
+    sessions.delete(sessionKey);
+  }
+
+  const b = await getBrowser();
+  const ctx = await b.newContext();
+  const page = await ctx.newPage();
+  const session: UserSession = { context: ctx, page, loggedIn: false, lastUsed: Date.now() };
+  sessions.set(sessionKey, session);
+  return session;
 }
 
 async function performLogin(p: Page, baseUrl: string, username: string, password: string): Promise<void> {
@@ -67,7 +95,6 @@ async function performLogin(p: Page, baseUrl: string, username: string, password
 
   // If already on dashboard (cookie still valid), skip login
   if (!p.url().includes("/login/")) {
-    loggedIn = true;
     return;
   }
 
@@ -91,11 +118,9 @@ async function performLogin(p: Page, baseUrl: string, username: string, password
     });
     throw new Error(errorText || "Login failed — check your credentials.");
   }
-
-  loggedIn = true;
 }
 
-/** Check if the current page is still in an authenticated session. */
+/** Check if the current page is still on the login page. */
 function isOnLoginPage(p: Page): boolean {
   try {
     return p.url().includes("/login/");
@@ -104,19 +129,22 @@ function isOnLoginPage(p: Page): boolean {
   }
 }
 
-export async function ensureLoggedIn(baseUrl: string, username: string, password: string): Promise<Page> {
-  const p = await getPage();
+export async function ensureLoggedIn(
+  baseUrl: string,
+  username: string,
+  password: string,
+  sessionKey = "__default__",
+): Promise<Page> {
+  const session = await getSession(sessionKey);
 
-  // If we think we're logged in, trust it — don't navigate just to check.
-  // The individual tool will navigate to its target page next. If the session
-  // expired, Moodle will redirect to /login/ and we handle it below.
-  if (loggedIn && !isOnLoginPage(p)) {
-    return p;
+  if (session.loggedIn && !isOnLoginPage(session.page)) {
+    return session.page;
   }
 
-  loggedIn = false;
-  await performLogin(p, baseUrl, username, password);
-  return p;
+  session.loggedIn = false;
+  await performLogin(session.page, baseUrl, username, password);
+  session.loggedIn = true;
+  return session.page;
 }
 
 /**
@@ -128,9 +156,15 @@ export async function reLoginIfNeeded(
   baseUrl: string,
   username: string,
   password: string,
+  sessionKey = "__default__",
 ): Promise<boolean> {
   if (!p.url().includes("/login/")) return false;
-  loggedIn = false;
+
+  const session = sessions.get(sessionKey);
+  if (session) session.loggedIn = false;
+
   await performLogin(p, baseUrl, username, password);
+
+  if (session) session.loggedIn = true;
   return true;
 }

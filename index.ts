@@ -27,7 +27,7 @@ export default definePluginEntry({
       { names: ["moodle_notifications"] },
     );
     api.registerTool(
-      (ctx) => createMoodleCalendarTool(api),
+      (ctx) => createMoodleCalendarTool(api, ctx),
       { names: ["moodle_calendar"] },
     );
   },

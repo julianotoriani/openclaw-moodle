@@ -1,7 +1,8 @@
 import { Type } from "@sinclair/typebox";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-runtime";
 import { jsonResult, readNumberParam } from "openclaw/plugin-sdk/provider-web-search";
-import { resolveMoodlePassword, resolveMoodleUrl, resolveMoodleUsername } from "./config.js";
+import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
+import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
 const MoodleNotificationsSchema = Type.Object(
@@ -13,7 +14,9 @@ const MoodleNotificationsSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export function createMoodleNotificationsTool(api: OpenClawPluginApi, _ctx?: unknown) {
+export function createMoodleNotificationsTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+  const senderId = ctx?.requesterSenderId;
+
   return {
     name: "moodle_notifications",
     label: "Moodle Notifications",
@@ -21,21 +24,19 @@ export function createMoodleNotificationsTool(api: OpenClawPluginApi, _ctx?: unk
     parameters: MoodleNotificationsSchema,
     execute: async (_toolCallId: string, rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
-      const baseUrl = resolveMoodleUrl(pluginConfig);
-      const username = resolveMoodleUsername(pluginConfig);
-      const password = resolveMoodlePassword(pluginConfig);
+      const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);
 
       if (!username || !password) {
-        return jsonResult({ error: "Missing credentials. Set MOODLE_USERNAME and MOODLE_PASSWORD." });
+        return jsonResult({ error: "No Moodle credentials configured for this user. Ask the bot owner to add your sender ID to the Moodle plugin config." });
       }
 
       const limit = readNumberParam(rawParams, "limit", { integer: true }) ?? 20;
 
       try {
-        const page = await ensureLoggedIn(baseUrl, username, password);
+        const page = await ensureLoggedIn(baseUrl, username, password, sessionKey);
         const notifUrl = `${baseUrl}/message/output/popup/notifications.php`;
         await page.goto(notifUrl, { timeout: 30_000, waitUntil: "load" });
-        if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+        if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
           await page.goto(notifUrl, { timeout: 30_000, waitUntil: "load" });
         }
 

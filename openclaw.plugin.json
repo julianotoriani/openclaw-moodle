@@ -24,6 +24,18 @@
       },
       "password": {
         "type": ["string", "object"]
+      },
+      "users": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "username": { "type": "string" },
+            "password": { "type": ["string", "object"] },
+            "moodleUrl": { "type": "string" }
+          },
+          "required": ["username", "password"]
+        }
       }
     }
   }

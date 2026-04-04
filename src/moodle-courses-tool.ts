@@ -1,12 +1,15 @@
 import { Type } from "@sinclair/typebox";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-runtime";
 import { jsonResult } from "openclaw/plugin-sdk/provider-web-search";
-import { resolveMoodlePassword, resolveMoodleUrl, resolveMoodleUsername } from "./config.js";
+import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
+import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
 const MoodleCoursesSchema = Type.Object({}, { additionalProperties: false });
 
-export function createMoodleCoursesTool(api: OpenClawPluginApi, _ctx?: unknown) {
+export function createMoodleCoursesTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+  const senderId = ctx?.requesterSenderId;
+
   return {
     name: "moodle_courses",
     label: "Moodle Courses",
@@ -14,20 +17,18 @@ export function createMoodleCoursesTool(api: OpenClawPluginApi, _ctx?: unknown) 
     parameters: MoodleCoursesSchema,
     execute: async (_toolCallId: string, _rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
-      const baseUrl = resolveMoodleUrl(pluginConfig);
-      const username = resolveMoodleUsername(pluginConfig);
-      const password = resolveMoodlePassword(pluginConfig);
+      const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);
 
       if (!username || !password) {
-        return jsonResult({ error: "Missing credentials. Set MOODLE_USERNAME and MOODLE_PASSWORD." });
+        return jsonResult({ error: "No Moodle credentials configured for this user. Ask the bot owner to add your sender ID to the Moodle plugin config." });
       }
 
       try {
-        const page = await ensureLoggedIn(baseUrl, username, password);
+        const page = await ensureLoggedIn(baseUrl, username, password, sessionKey);
         await page.goto(`${baseUrl}/my/courses.php`, { timeout: 30_000, waitUntil: "load" });
 
         // If session expired, Moodle redirects to /login/ — re-login and retry
-        if (await reLoginIfNeeded(page, baseUrl, username, password)) {
+        if (await reLoginIfNeeded(page, baseUrl, username, password, sessionKey)) {
           await page.goto(`${baseUrl}/my/courses.php`, { timeout: 30_000, waitUntil: "load" });
         }
 
