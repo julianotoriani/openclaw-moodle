@@ -4,23 +4,7 @@ export function resolveMoodleUrl(pluginConfig?: Record<string, unknown>): string
   if (typeof pluginConfig?.moodleUrl === "string" && pluginConfig.moodleUrl) {
     return pluginConfig.moodleUrl.replace(/\/+$/, "");
   }
-  const env = process.env.MOODLE_URL;
-  if (env) return env.replace(/\/+$/, "");
   return DEFAULT_MOODLE_URL;
-}
-
-export function resolveMoodleUsername(pluginConfig?: Record<string, unknown>): string | undefined {
-  if (typeof pluginConfig?.username === "string" && pluginConfig.username) {
-    return pluginConfig.username;
-  }
-  return process.env.MOODLE_USERNAME || undefined;
-}
-
-export function resolveMoodlePassword(pluginConfig?: Record<string, unknown>): string | undefined {
-  if (typeof pluginConfig?.password === "string" && pluginConfig.password) {
-    return pluginConfig.password;
-  }
-  return process.env.MOODLE_PASSWORD || undefined;
 }
 
 export type MoodleCredentials = {
@@ -33,7 +17,7 @@ export type MoodleCredentials = {
 /**
  * Resolve Moodle credentials for a given sender. Looks up per-user config
  * under `pluginConfig.users[senderId]` first, then falls back to the
- * top-level / env-var defaults.
+ * top-level defaults.
  */
 export function resolveMoodleCredentials(
   pluginConfig?: Record<string, unknown>,
@@ -58,8 +42,8 @@ export function resolveMoodleCredentials(
   // Default / owner credentials
   return {
     baseUrl: resolveMoodleUrl(pluginConfig),
-    username: resolveMoodleUsername(pluginConfig),
-    password: resolveMoodlePassword(pluginConfig),
+    username: typeof pluginConfig?.username === "string" ? pluginConfig.username : undefined,
+    password: typeof pluginConfig?.password === "string" ? pluginConfig.password : undefined,
     sessionKey: "__default__",
   };
 }

@@ -91,6 +91,26 @@ MOODLE_URL=https://moodle.example.edu
 docker exec <container> openclaw config set plugins.entries.moodle.config.moodleUrl "https://moodle.example.edu"
 ```
 
+## Sandbox Sessions
+
+If the agent runs with `sandbox.mode: "non-main"` (the default), non-main sessions like WhatsApp DMs are sandboxed. The default sandbox tool allowlist only includes core tools, so plugin tools are filtered out and the model will not see them.
+
+To make the Moodle tools available in sandboxed sessions, add them to `tools.sandbox.tools.alsoAllow` in your agent config:
+
+```bash
+openclaw config set agents.list.0.tools.sandbox.tools.alsoAllow \
+  '["moodle_courses","moodle_grades","moodle_course_content","moodle_notifications"]'
+```
+
+If you also use `tools.profile` (e.g. `coding`), add the tools to `tools.alsoAllow` as well so the profile allowlist does not filter them:
+
+```bash
+openclaw config set agents.list.0.tools.alsoAllow \
+  '["moodle_courses","moodle_grades","moodle_course_content","moodle_notifications"]'
+```
+
+Restart the gateway after changing config.
+
 ## Troubleshooting
 
 **Plugin shows as "disabled"**: Check `plugins.allow` — if it exists, it acts as a whitelist and `moodle` must be in it.

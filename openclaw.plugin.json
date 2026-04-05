@@ -2,9 +2,6 @@
   "id": "moodle",
   "name": "Moodle",
   "description": "Browser automation plugin for accessing Moodle LMS (grades, courses, calendar, content, notifications)",
-  "providerAuthEnvVars": {
-    "moodle": ["MOODLE_USERNAME", "MOODLE_PASSWORD"]
-  },
   "contracts": {
     "tools": [
       "moodle_courses",
