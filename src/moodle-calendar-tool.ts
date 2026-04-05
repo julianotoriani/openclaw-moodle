@@ -66,24 +66,22 @@ export function createMoodleCalendarTool(api: OpenClawPluginApi, ctx?: OpenClawP
 
             for (const row of rows) {
               const icon = row.querySelector("i.icon");
-              const label = icon?.getAttribute("aria-label") ?? icon?.getAttribute("title") ?? "";
+              const iconClass = icon?.className ?? "";
               const valueEl = row.querySelector(".col-11");
               const value = valueEl?.textContent?.trim() ?? "";
 
-              if (label === "When") {
+              if (iconClass.includes("fa-clock")) {
                 // Split "Today, 23:59" or "Wednesday, 8 April, 23:59"
                 const linkText = valueEl?.querySelector("a")?.textContent?.trim() ?? "";
-                // The text after the link is the time, separated by ", "
                 const fullText = value;
                 if (linkText) {
                   date = linkText;
-                  // Extract time: everything after the link text + ", "
                   const afterLink = fullText.slice(fullText.indexOf(linkText) + linkText.length);
                   time = afterLink.replace(/^,\s*/, "").trim();
                 } else {
                   date = fullText;
                 }
-              } else if (label === "Course") {
+              } else if (iconClass.includes("fa-graduation-cap")) {
                 course = valueEl?.querySelector("a")?.textContent?.trim() ?? value;
               }
             }
