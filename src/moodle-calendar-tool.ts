@@ -5,17 +5,17 @@ import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/core";
 import { resolveMoodleCredentials } from "./config.js";
 import { ensureLoggedIn, reLoginIfNeeded } from "./session.js";
 
-const MoodleCalendarSchema = Type.Object({}, { additionalProperties: false });
+const MoodlePendingActivitiesSchema = Type.Object({}, { additionalProperties: false });
 
-export function createMoodleCalendarTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
+export function createMoodlePendingActivitiesTool(api: OpenClawPluginApi, ctx?: OpenClawPluginToolContext) {
   const senderId = ctx?.requesterSenderId;
 
   return {
-    name: "moodle_calendar",
-    label: "Moodle Calendar",
+    name: "moodle_pending_activities",
+    label: "Moodle Pending Activities",
     description:
-      "Get upcoming events and due assignments from the Moodle calendar. Returns event names, due dates/times, types (assignment, quiz, etc.), and associated courses.",
-    parameters: MoodleCalendarSchema,
+      "Get pending and upcoming activities from Moodle, such as assignments due, quizzes, deadlines, and scheduled events. Returns activity names, due dates/times, types (assignment, quiz, etc.), and associated courses. Use this when the user asks about upcoming deadlines, pending homework, what is due next, or scheduled academic activities.",
+    parameters: MoodlePendingActivitiesSchema,
     execute: async (_toolCallId: string, _rawParams: Record<string, unknown>) => {
       const pluginConfig = api.pluginConfig as Record<string, unknown> | undefined;
       const { baseUrl, username, password, sessionKey } = resolveMoodleCredentials(pluginConfig, senderId);

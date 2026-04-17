@@ -1,14 +1,14 @@
 {
   "id": "moodle",
   "name": "Moodle",
-  "description": "Browser automation plugin for accessing Moodle LMS (grades, courses, calendar, content, notifications)",
+  "description": "Browser automation plugin for accessing Moodle LMS (pending activities)",
   "contracts": {
     "tools": [
       "moodle_courses",
       "moodle_grades",
       "moodle_course_content",
       "moodle_notifications",
-      "moodle_calendar"
+      "moodle_pending_activities"
     ]
   },
   "configSchema": {
