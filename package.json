@@ -4,6 +4,10 @@
   "description": "OpenClaw plugin for Moodle LMS — grades, courses, calendar, content, and notifications via browser automation",
   "type": "module",
   "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build"
+  },
   "dependencies": {
     "@sinclair/typebox": "0.34.49",
     "playwright-core": "^1.58.2"
@@ -12,11 +16,12 @@
     "openclaw": ">=2026.4.1"
   },
   "devDependencies": {
-    "@types/node": "^25.5.0"
+    "@types/node": "^25.5.0",
+    "typescript": "^6.0.3"
   },
   "openclaw": {
     "extensions": [
-      "./index.ts"
+      "./dist/index.js"
     ],
     "compat": {
       "pluginApi": ">=2026.4.1",
